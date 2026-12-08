@@ -84,7 +84,9 @@ class Text:
             promote_text_figures(page, lines, ctx)
         for line in lines:
             if line.script == "latin":
-                line.text = split_glued_words(fix_punct_spacing(line.text), lang)
+                line.text = fix_punct_spacing(line.text)
+                if not use_layer:  # a digital text layer has no dropped spaces to restore
+                    line.text = split_glued_words(line.text, lang)
         page.edge_lines = [
             Word(text=ln.text, bbox=ln.bbox)
             for ln in lines
@@ -228,10 +230,16 @@ def repair_with_hint(lines: list[Line], words: list[Word], lang: str) -> None:
         line.text = " ".join(tokens)
 
 
+# Languages that write compound words closed up (Swedish "runsten", German "Wörterbuch").
+COMPOUNDING_LANGS = frozenset({"sv", "de", "da", "no", "nb", "nn", "nl", "fi", "is", "et", "hu"})
+
+
 def split_glued_words(text: str, lang: str) -> str:
     """OCR often drops spaces ('hadgreat', 'Ismaelwasthirteen'). Split an unknown token into known
-    words when a dictionary for `lang` is available. Proper nouns and real words are left alone."""
-    if is_known("the", lang) is None:
+    words when a dictionary for `lang` is available. Proper nouns and real words are left alone.
+    Languages that write compounds as one word are skipped: their long unknown tokens are usually
+    real compounds ('runologisk', 'Ingvarsstenarna'), not glued words."""
+    if lang.split("-")[0].lower() in COMPOUNDING_LANGS or is_known("the", lang) is None:
         return text
     out = []
     for tok in text.split(" "):
